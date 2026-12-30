@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Run Pace Calculator</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 780px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #f6f7f9;
+      color: #111827;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.5rem;
+    }
+    .splits-header {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin: 1.5rem 0 0.5rem;
+    }
+    .splits-header h2 {
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .export-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .action-btn {
+      padding: 0.45rem 0.75rem;
+      border: 1px solid #d1d5db;
+      background: #111827;
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .action-btn.secondary {
+      background: #f9fafb;
+      color: #111827;
+    }
+    .status-msg {
+      font-size: 0.82rem;
+      color: #047857;
+      font-weight: 600;
+      min-height: 1.1em;
+    }
+    .modes, .splits-bar {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .mode-btn, .strategy-btn {
+      flex: 1;
+      min-width: 140px;
+      padding: 0.6rem 0.8rem;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .mode-btn.active, .strategy-btn.active {
+      background: #111827;
+      color: #fff;
+      border-color: #111827;
+    }
+    .presets {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    button.preset {
+      padding: 0.45rem 0.75rem;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      align-items: end;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.9rem;
+      gap: 0.25rem;
+      flex: 1;
+      min-width: 110px;
+    }
+    input {
+      padding: 0.6rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+    .hidden {
+      display: none;
+    }
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .kpi {
+      background: #eef2ff;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+    }
+    .kpi .label {
+      font-size: 0.8rem;
+      color: #4b5563;
+      margin-bottom: 0.2rem;
+    }
+    .kpi .value {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 0.5rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.5rem;
+      border-bottom: 1px solid #e5e7eb;
+      white-space: nowrap;
+    }
+    .delta-fast { color: #047857; font-weight: 600; }
+    .delta-slow { color: #b91c1c; font-weight: 600; }
+    .hint {
+      font-size: 0.85rem;
+      color: #4b5563;
+      margin: 0.25rem 0 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Run Pace Calculator</h1>
+
+    <div class="modes" role="tablist">
+      <button type="button" class="mode-btn active" data-mode="pace">Calcola passo</button>
+      <button type="button" class="mode-btn" data-mode="time">Calcola tempo (da passo)</button>
+    </div>
+
+    <div class="presets">
+      <button type="button" class="preset" data-km="5">5K</button>
+      <button type="button" class="preset" data-km="10">10K</button>
+      <button type="button" class="preset" data-km="21.0975">Mezza</button>
+      <button type="button" class="preset" data-km="42.195">Maratona</button>
+    </div>
+
+    <div class="row">
+      <label>Distanza (km)
+        <input id="km" type="number" step="0.01" min="0.1" value="10" />
+      </label>
+
+      <div class="row" id="timeInputs" style="margin-bottom: 0; flex: 3;">
+        <label>Ore
+          <input id="h" type="number" min="0" value="0" />
+        </label>
+        <label>Minuti
+          <input id="m" type="number" min="0" max="59" value="50" />
+        </label>
+        <label>Secondi
+          <input id="s" type="number" min="0" max="59" value="0" />
+        </label>
+      </div>
+
+      <div class="row hidden" id="paceInputs" style="margin-bottom: 0; flex: 2;">
+        <label>Passo min/km
+          <input id="paceMin" type="number" min="0" value="5" />
+        </label>
+        <label>Passo sec/km
+          <input id="paceSec" type="number" min="0" max="59" value="0" />
+        </label>
+      </div>
+    </div>
+
+    <div class="results">
+      <div class="kpi">
+        <div class="label" id="primaryLabel">Passo medio</div>
+        <div class="value" id="primaryOut">-</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Velocità media</div>
+        <div class="value" id="speedOut">-</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Tempo totale piani</div>
+        <div class="value" id="totalTimeOut">-</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Distanza</th><th>Tempo stimato</th></tr>
+        </thead>
+        <tbody id="projections"></tbody>
+      </table>
+    </div>
+
+    <div class="splits-header">
+      <h2>Split chilometrici</h2>
+      <div class="export-actions">
+        <button type="button" class="action-btn secondary" id="copySplitsBtn">Copia tabella</button>
+        <button type="button" class="action-btn" id="exportCsvBtn">Esporta CSV</button>
+        <span class="status-msg" id="exportStatus" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="splits-bar">
+      <button type="button" class="strategy-btn active" data-strategy="even">Pari (Even)</button>
+      <button type="button" class="strategy-btn" data-strategy="negative">Negative split</button>
+      <button type="button" class="strategy-btn" data-strategy="positive">Positive split</button>
+    </div>
+
+    <div class="row" id="swingRow" style="display: none;">
+      <label>Oscillazione seconda metà vs prima (%)
+        <input id="swingPct" type="number" min="0.5" max="25" step="0.5" value="4" />
+      </label>
+    </div>
+    <p class="hint" id="splitHint">Ritmo costante su tutti i chilometri.</p>
+
+    <div class="table-wrap">
+      <table id="splitsTable">
+        <thead>
+          <tr>
+            <th>Tratto</th>
+            <th>Distanza</th>
+            <th>Passo split</th>
+            <th>Tempo cumulato</th>
+            <th>Scarto vs media</th>
+          </tr>
+        </thead>
+        <tbody id="splitsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const kmEl = document.getElementById("km");
+    const hEl = document.getElementById("h");
+    const mEl = document.getElementById("m");
+    const sEl = document.getElementById("s");
+    const paceMinEl = document.getElementById("paceMin");
+    const paceSecEl = document.getElementById("paceSec");
+    const timeInputsEl = document.getElementById("timeInputs");
+    const paceInputsEl = document.getElementById("paceInputs");
+    const primaryLabelEl = document.getElementById("primaryLabel");
+    const primaryOutEl = document.getElementById("primaryOut");
+    const speedOutEl = document.getElementById("speedOut");
+    const totalTimeOutEl = document.getElementById("totalTimeOut");
+    const projectionsEl = document.getElementById("projections");
+    const swingRowEl = document.getElementById("swingRow");
+    const swingPctEl = document.getElementById("swingPct");
+    const splitHintEl = document.getElementById("splitHint");
+    const splitsBodyEl = document.getElementById("splitsBody");
+    const copySplitsBtn = document.getElementById("copySplitsBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const exportStatusEl = document.getElementById("exportStatus");
+
+    let mode = "pace";
+    let strategy = "even";
+    let currentSplitsData = [];
+    let statusTimer = null;
+
+    function showStatus(msg) {
+      exportStatusEl.textContent = msg;
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => {
+        exportStatusEl.textContent = "";
+      }, 2500);
+    }
+
+    function formatTime(totalSec) {
+      const sec = Math.max(0, Math.round(totalSec));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const r = sec % 60;
+      const mm = String(m).padStart(2, "0");
+      const ss = String(r).padStart(2, "0");
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function formatPace(secPerKm) {
+      const total = Math.max(0, Math.round(secPerKm));
+      const min = Math.floor(total / 60);
+      const sec = total % 60;
+      return `${min}:${String(sec).padStart(2, "0")} /km`;
+    }
+
+    function formatDelta(deltaSec) {
+      const rounded = Math.round(deltaSec);
+      if (rounded === 0) return "0 s/km";
+      const sign = rounded > 0 ? "+" : "-";
+      return `${sign}${Math.abs(rounded)} s/km`;
+    }
+
+    function buildSegments(totalKm) {
+      const fullKm = Math.floor(totalKm);
+      const remainder = +(totalKm - fullKm).toFixed(4);
+      const segments = [];
+      for (let i = 1; i <= fullKm; i++) {
+        segments.push({ label: `Km ${i}`, dist: 1 });
+      }
+      if (remainder > 0.005) {
+        segments.push({ label: `Finale (${remainder} km)`, dist: remainder });
+      }
+      return segments;
+    }
+
+    function segmentMultiplier(index, count, strategyType, swingFraction) {
+      if (strategyType === "even" || count <= 1) return 1;
+      const progress = index / (count - 1);
+      const ramp = (progress - 0.5) * 2;
+      if (strategyType === "negative") {
+        return 1 + ramp * swingFraction;
+      }
+      return 1 - ramp * swingFraction;
+    }
+
+    function escapeCsv(value) {
+      const str = String(value ?? "");
+      return /[;"\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    }
+
+    function buildTsvForClipboard() {
+      const headers = ["Tratto", "Distanza", "Passo split", "Tempo cumulato", "Scarto vs media"];
+      const lines = [
+        headers.join("\t"),
+        ...currentSplitsData.map((row) =>
+          [row.label, row.distText, row.paceText, row.cumulativeText, row.deltaText].join("\t")
+        ),
+      ];
+      return lines.join("\n");
+    }
+
+    function buildCsvContent() {
+      const headers = ["Tratto", "Distanza (km)", "Passo split", "Tempo cumulato", "Scarto vs media", "Strategia"];
+      const rows = currentSplitsData.map((row) => [
+        row.label,
+        row.distValue,
+        row.paceText,
+        row.cumulativeText,
+        row.deltaText,
+        strategy,
+      ]);
+      return [headers, ...rows]
+        .map((line) => line.map(escapeCsv).join(";"))
+        .join("\n");
+    }
+
+    function calculate() {
+      const km = parseFloat(kmEl.value);
+      currentSplitsData = [];
+
+      if (!km || km <= 0) {
+        primaryOutEl.textContent = "Distanza non valida";
+        speedOutEl.textContent = "-";
+        totalTimeOutEl.textContent = "-";
+        projectionsEl.innerHTML = "";
+        splitsBodyEl.innerHTML = "";
+        return;
+      }
+
+      let baseSecPerKm = 0;
+
+      if (mode === "pace") {
+        const totalSec =
+          (parseInt(hEl.value || 0, 10) * 3600) +
+          (parseInt(mEl.value || 0, 10) * 60) +
+          parseInt(sEl.value || 0, 10);
+
+        if (totalSec <= 0) {
+          primaryOutEl.textContent = "Tempo non valido";
+          speedOutEl.textContent = "-";
+          totalTimeOutEl.textContent = "-";
+          projectionsEl.innerHTML = "";
+          splitsBodyEl.innerHTML = "";
+          return;
+        }
+
+        baseSecPerKm = totalSec / km;
+        primaryLabelEl.textContent = "Passo medio";
+        primaryOutEl.textContent = formatPace(baseSecPerKm);
+      } else {
+        const pMin = parseInt(paceMinEl.value || 0, 10);
+        const pSec = parseInt(paceSecEl.value || 0, 10);
+        baseSecPerKm = (pMin * 60) + pSec;
+
+        if (baseSecPerKm <= 0) {
+          primaryOutEl.textContent = "Passo non valido";
+          speedOutEl.textContent = "-";
+          totalTimeOutEl.textContent = "-";
+          projectionsEl.innerHTML = "";
+          splitsBodyEl.innerHTML = "";
+          return;
+        }
+
+        primaryLabelEl.textContent = "Tempo stimato";
+        primaryOutEl.textContent = formatTime(baseSecPerKm * km);
+      }
+
+      const speedKmh = 3600 / baseSecPerKm;
+      speedOutEl.textContent = `${speedKmh.toFixed(2)} km/h`;
+      totalTimeOutEl.textContent = formatTime(baseSecPerKm * km);
+
+      const targets = [
+        ["5 km", 5],
+        ["10 km", 10],
+        ["Mezza maratona", 21.0975],
+        ["Maratona", 42.195],
+      ];
+
+      projectionsEl.innerHTML = targets
+        .map(([label, d]) => `<tr><td>${label}</td><td>${formatTime(baseSecPerKm * d)}</td></tr>`)
+        .join("");
+
+      const swingPct = Math.max(0, parseFloat(swingPctEl.value || 0));
+      const swingFraction = swingPct / 100;
+      const segments = buildSegments(km);
+
+      const rawWeights = segments.map((seg, idx) =>
+        seg.dist * segmentMultiplier(idx, segments.length, strategy, swingFraction)
+      );
+      const targetTotalSec = baseSecPerKm * km;
+      const rawTotalSec = rawWeights.reduce((sum, w) => sum + w * baseSecPerKm, 0);
+      const normFactor = rawTotalSec > 0 ? targetTotalSec / rawTotalSec : 1;
+
+      let cumulativeSec = 0;
+      splitsBodyEl.innerHTML = segments.map((seg, idx) => {
+        const segPace = baseSecPerKm * segmentMultiplier(idx, segments.length, strategy, swingFraction) * normFactor;
+        const segTime = segPace * seg.dist;
+        cumulativeSec += segTime;
+        const delta = segPace - baseSecPerKm;
+        const deltaClass = delta < -0.5 ? "delta-fast" : delta > 0.5 ? "delta-slow" : "";
+
+        const distValue = seg.dist.toFixed(seg.dist === 1 ? 0 : 2);
+        const distText = `${distValue} km`;
+        const paceText = formatPace(segPace);
+        const cumulativeText = formatTime(cumulativeSec);
+        const deltaText = formatDelta(delta);
+
+        currentSplitsData.push({
+          label: seg.label,
+          distValue,
+          distText,
+          paceText,
+          cumulativeText,
+          deltaText,
+        });
+
+        return `
+          <tr>
+            <td>${seg.label}</td>
+            <td>${distText}</td>
+            <td>${paceText}</td>
+            <td>${cumulativeText}</td>
+            <td class="${deltaClass}">${deltaText}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateHint() {
+      const pct = parseFloat(swingPctEl.value || 0);
+      swingRowEl.style.display = strategy === "even" ? "none" : "flex";
+      if (strategy === "even") {
+        splitHintEl.textContent = "Ritmo costante su tutti i chilometri.";
+      } else if (strategy === "negative") {
+        splitHintEl.textContent = `Negative split: parti più cauto e chiudi in progressione (ampiezza ±${pct}%).`;
+      } else {
+        splitHintEl.textContent = `Positive split: parti più rapido e gestisci il calo nella seconda metà (ampiezza ±${pct}%).`;
+      }
+    }
+
+    async function copySplitsTable() {
+      if (!currentSplitsData.length) {
+        showStatus("Nessuno split da copiare");
+        return;
+      }
+      const tsv = buildTsvForClipboard();
+      try {
+        await navigator.clipboard.writeText(tsv);
+        showStatus("Tabella copiata");
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = tsv;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+        showStatus("Tabella copiata");
+      }
+    }
+
+    function exportSplitsCsv() {
+      if (!currentSplitsData.length) {
+        showStatus("Nessuno split da esportare");
+        return;
+      }
+      const csv = "\uFEFF" + buildCsvContent();
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const kmVal = String(parseFloat(kmEl.value) || "corsa").replace(".", "_");
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `splits-${kmVal}km-${strategy}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showStatus("CSV scaricato");
+    }
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        mode = btn.dataset.mode;
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        timeInputsEl.classList.toggle("hidden", mode !== "pace");
+        paceInputsEl.classList.toggle("hidden", mode !== "time");
+        calculate();
+      });
+    });
+
+    document.querySelectorAll(".strategy-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        strategy = btn.dataset.strategy;
+        document.querySelectorAll(".strategy-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        updateHint();
+        calculate();
+      });
+    });
+
+    document.querySelectorAll(".preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        kmEl.value = btn.dataset.km;
+        calculate();
+      });
+    });
+
+    copySplitsBtn.addEventListener("click", copySplitsTable);
+    exportCsvBtn.addEventListener("click", exportSplitsCsv);
+
+    [kmEl, hEl, mEl, sEl, paceMinEl, paceSecEl, swingPctEl].forEach((el) => {
+      el.addEventListener("input", () => {
+        updateHint();
+        calculate();
+      });
+    });
+
+    updateHint();
+    calculate();
+  </script>
+</body>
+</html>
